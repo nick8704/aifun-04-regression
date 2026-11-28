@@ -16,9 +16,14 @@ def read_csv(file_path: str) -> pd.DataFrame:
     Returns:
     pd.DataFrame: Loaded data.
     """
-    data = pd.read_csv(file_path)
+    try:
+        data = pd.read_csv(file_path)
+    except pd.errors.EmptyDataError as exc:
+        raise ValueError("The CSV file is empty.") from exc
+        
     if data.empty:
         raise ValueError("The CSV file is empty.")
+    
     return data
 
 
@@ -34,6 +39,15 @@ def train_polynomial_regression(X: np.array, y: np.array, degree: int):
     Returns:
     tuple: Trained model and polynomial feature transformer.
     """
+    X_arr = np.asarray(X)
+    if X_arr.ndim == 1:
+        X_arr = X_arr.reshape(-1, 1)
+        
+    poly = PolynomialFeatures(degree=degree)
+    X_poly = poly.fit_transform(X_arr)
+    
+    model = LinearRegression()
+    model.fit(X_poly, y)
 
     return model, poly
 
@@ -50,6 +64,11 @@ def predict_prices(model: LinearRegression, poly: PolynomialFeatures, X: np.arra
     Returns:
     np.array: Predicted prices.
     """
+    X_arr = np.asarray(X)
+    if X_arr.ndim == 1:
+        X_arr = X_arr.reshape(-1, 1)
+        
+    X_poly = poly.transform(X_arr)
 
     return model.predict(X_poly)
 
@@ -65,6 +84,9 @@ def evaluate_model(y_true: np.array, y_pred: np.array):
     Returns:
     dict: Evaluation metrics.
     """
+    mae = mean_absolute_error(y_true, y_pred)
+    mse = mean_squared_error(y_true, y_pred)
+    rmse = np.sqrt(mse)
 
     return {"MAE": mae, "MSE": mse, "RMSE": rmse}
 
@@ -79,10 +101,14 @@ def visualize_data(X: np.array, y: np.array, model: LinearRegression, poly: Poly
     model (LinearRegression): Trained polynomial regression model.
     poly (PolynomialFeatures): Polynomial feature transformer.
     """
-    X_plot = np.linspace(X.min(), X.max(), 100)
+    X_arr = np.asarray(X)
+    y_arr = np.asarray(y)
+    
+    X_plot = np.linspace(X_arr.min(), X_arr.max(), 100)
     y_plot = predict_prices(model, poly, X_plot)
 
-    plt.scatter(X, y, color="blue", label="Actual Prices")
+    fig, ax = plt.subplots()
+    plt.scatter(X_arr, y_arr, color="blue", label="Actual Prices")
     plt.plot(X_plot, y_plot, color="red", label="Polynomial Regression Fit")
     plt.xlabel("House Size")
     plt.ylabel("House Price")
@@ -93,7 +119,7 @@ def visualize_data(X: np.array, y: np.array, model: LinearRegression, poly: Poly
 
 if __name__ == "__main__":
     # Step 1: Load data
-    file_path = "../house_data.csv"  # Path to dataset
+    file_path = "house_data.csv"  # Path to dataset
     data = read_csv(file_path)
 
     # Step 2: Extract features and target
